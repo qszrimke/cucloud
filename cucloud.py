@@ -3,9 +3,11 @@
 from playwright.sync_api import sync_playwright
 from typing import Any
 from datetime import datetime
+from dotenv import load_dotenv
 
 import argparse
 import subprocess
+import os
 import sys
 import time
 
@@ -38,19 +40,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
                 "--masterid"
                 , help="master id"
-                , default="Your Master ID"
+                , default=os.environ.get("masterid","")
                 , type=str
             )
     parser.add_argument(
                 "--user"
                 , help="IAM user"
-                , default="User"
+                , default=os.environ.get("iam_user","")
                 , type=str
             )
     parser.add_argument(
             "--password"
             , help="IAM password"
-            , default="password"
+            , default=os.environ.get("iam_password","")
             , type=str
         )
         
@@ -264,10 +266,13 @@ def create_snapshot(page, expire) -> int:
 
 
 def main() -> int:
+    # 加载当前目录 .env 文件
+    load_dotenv()
+
     parser = build_parser()
     args = parser.parse_args()
-    
-    
+
+
     if args.action == "openbrw":
         launch_browser(
             browser_path="/usr/bin/chromium",
@@ -304,3 +309,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

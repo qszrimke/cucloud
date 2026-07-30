@@ -31,6 +31,7 @@ git clone https://github.com/qszrimke/cucloud /opt/cucloud
 python3 -m   venv python_venv
 source /opt/cucloud/python_venv/bin/activate
 pip install playwright
+pip install python-dotenv
 ```
 ### 3. 创建启动文件
 ```shell
