@@ -32,3 +32,4 @@ secret.ini
 *.swp
 *.swo
 argparse
+test.*
