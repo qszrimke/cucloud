@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.env
+.env
+venv/
+.venv/
+*.log
+.cache
+
+# 临时文件
+/tmp/
+*.tmp
+*.err
+*~
+.DS_Store
+
+# Playwright浏览器缓存
+playwright/.cache/
+
+# 凭证、配置（重要！防止密钥上传）
+config.json
+secret.ini
+*.password
+
+# cron运行日志
+/var/log/cucloud.log
+
+# 系统文件
+*.swp
+*.swo
+argparse
