@@ -10,12 +10,16 @@ import subprocess
 import os
 import sys
 import time
+import socket
+import requests
+import io
+import contextlib
 
 def build_parser() -> argparse.ArgumentParser:
     parser= argparse.ArgumentParser(description="联通云工具集")
     parser.add_argument(
         "action"
-        , choices=["openbrw", "status","loginiam", "status", "getrds", "backuprds", "createsnapshot"]
+        , choices=["openbrw", "status", "ddns","loginiam", "status", "getrds", "backuprds", "createsnapshot"]
         , help="list rds object"
     )
     parser.add_argument(
@@ -57,7 +61,19 @@ def build_parser() -> argparse.ArgumentParser:
         )
         
     return parser
+def is_port_listening(host: str, port: int) ->int:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.3)
+        s.connect((host, port))
+        s.close()
+        return 0
+    except ( ConnectionRefusedError, TimeoutError, OSError ):
+        return 1
+
 def launch_browser(browser_path, endpoint, url) -> int:
+    if is_port_listening("127.0.0.1", endpoint) == 0:
+        return 0
     cmd=[
         browser_path,
         f"--remote-debugging-port={endpoint}",
@@ -65,18 +81,32 @@ def launch_browser(browser_path, endpoint, url) -> int:
         "--no-first-run",
         "--no-default-browser-check",
         "--no-sandbox",
+        "--window-size=800,600",
+        # "--headless=new",       # ✅无头模式，不会创建任何窗口
+        # "--disable-gpu",        # Linux服务器建议加上
         url
     ]
+    print(cmd)
     subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
+    print("browser is runing...")
     return 0
 
 def status(page) -> int:
     try:
+        print("goto overview page...")
+        page.goto(
+            url="https://console.cucloud.cn/console/home/monitor",
+            wait_until = "networkidle",
+            timeout = 60*1000
+        )
+        print("wate loaded...")
+        time.sleep(3)
+        print("get status flag ...")
         val = page.locator(".console_char").is_visible(timeout=3000)
         return 0 if val else 1
     except Exception:
@@ -85,27 +115,34 @@ def status(page) -> int:
 def iam_login(page, master_id, iam_user, iam_password) -> int:
     if status(page) == 0:
         return 0
-
+    print('go to iam login page ..')
     page.goto(
         url=F"https://console.cucloud.cn/iamLogin?id={master_id}",
         wait_until = "networkidle",
         timeout = 60*1000
     )
+    page.screenshot(path="/tmp/full.png")
+    
     # 主账号
+    print('type masterid...')
     elMst = page.locator("#login_mainUserName")
     elMst.wait_for(state="visible", timeout=5*60*1000)
     elMst.fill(master_id)
 
     # IAM用户名
+    print('type user...')
     elUsr = page.locator("#login_iamusername")
     elUsr.wait_for(state="visible", timeout=1000)
     elUsr.fill(iam_user)
 
     # 密码
+    print('type password...')
     elPwd = page.locator("#login_password")
     elPwd.wait_for(state="visible", timeout=1000)
     elPwd.fill(iam_password)
     elPwd.press("Enter")
+    print('finish!')
+    time.sleep(8)
 
 
 # 连接 Chromium dev tool 接口
@@ -263,6 +300,65 @@ def create_snapshot(page, expire) -> int:
   loc.wait_for(state="visible", timeout=60*1000)
   loc.click()
 
+def get_public_ip():
+    try:
+        res = requests.get('http://ifconfig.me', timeout=8)
+        return res.text
+    except Exception as e:
+        return f"获取失败:{e}"
+    
+def get_last_log_ip():
+    try:
+        with open("/var/log/ip.log", "r", encoding="utf-8") as f:
+            lines = f.readlines()
+            if not lines:
+                return None
+            last_line = lines[-1].strip()
+            ip = last_line.split("] ")[-1]
+            return ip
+    except FileNotFoundError:
+        # 日志文件不存在
+        return None
+    except Exception:
+        return None
+    
+def update_ddns(page, masterid) ->int:
+    ip_addr=get_public_ip()
+    last_ip= get_last_log_ip()
+    
+    if  last_ip != None :
+        if  ip_addr == last_ip :
+            return 1
+    
+    current_time = time.strftime("%Y-%m-%d %H:%M:%S")
+    log_line = f"[{current_time}] {ip_addr}\n"
+    with open("/var/log/ip.log", "a", encoding="utf-8") as f:
+        f.write(log_line)
+
+    page.goto(
+        url=f"https://console.cucloud.cn/console/slb/ipGroup?regionId=8006827216178151424",
+        wait_until = "networkidle",
+        timeout = 30000
+    )
+    loc = page.locator('text="修改"')
+    loc.wait_for(state="visible", timeout=60*1000)
+    loc.click()
+
+    loc = page.locator('textarea')
+    loc.nth(0).wait_for(state="visible", timeout=60*1000)
+    iplst=loc.nth(0).text_content()
+    print(iplst)
+    
+    lines = iplst.splitlines()
+    new_lines = [line for line in lines if line.strip() != last_ip.strip() and line.strip() != ip_addr.strip()]
+    iplst = f"{ip_addr}\n" + "\n".join(new_lines)
+    loc.nth(0).fill(iplst)
+    
+
+    loc = page.locator('text="确 定"')
+    loc.wait_for(state="visible", timeout=60*1000)
+    loc.click()
+    
 
 
 def main() -> int:
@@ -279,12 +375,14 @@ def main() -> int:
             endpoint=args.listport,
             url=F"https://console.cucloud.cn/iamLogin?id={args.masterid}"
             )
+        time.sleep(3)
     try:
         playwright = None
         browser = None
         page = None
         playwright, browser, page  = connect_page(args.listport, "console.cucloud.cn")
     except Exception as exc:
+        print(exc)
         sys.exit(1)
 
     if args.action == "openbrw" or args.action == "loginiam":
@@ -298,11 +396,20 @@ def main() -> int:
 
 
     if args.action == "getrds":
+        f = io.StringIO()
+        with contextlib.redirect_stdout(f), contextlib.redirect_stderr(f):
+          iam_login(page, args.masterid, args.user, args.password)
         get_rds_list(page)
     if args.action == "backuprds":
+        iam_login(page, args.masterid, args.user, args.password)
         backup_rds_last(page, args.rds)
     if args.action == "createsnapshot":
-            create_snapshot(page, args.expire)
+        iam_login(page, args.masterid, args.user, args.password)
+        create_snapshot(page, args.expire)
+    
+    if args.action == "ddns":
+        iam_login(page, args.masterid, args.user, args.password)
+        update_ddns(page, args.masterid)
 
     keepLive(page)
     return 0
