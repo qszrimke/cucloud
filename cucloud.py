@@ -83,7 +83,11 @@ def launch_browser(browser_path, endpoint, url) -> int:
         "--no-sandbox",
         "--window-size=800,600",
         # "--headless=new",       # ✅无头模式，不会创建任何窗口
-        # "--disable-gpu",        # Linux服务器建议加上
+        # "--disable-background-timer-throttling",  # 禁止后台页面定时器冻结
+        # "--disable-background-networking",
+        # "--disable-renderer-backgrounding",
+        # "--force-color-profile=srgb",  # 修复截图透明/颜色异常
+        # "--virtual-time-budget=5000",  # 虚拟时间，给页面5s执行JS
         url
     ]
     print(cmd)
@@ -94,6 +98,8 @@ def launch_browser(browser_path, endpoint, url) -> int:
         start_new_session=True,
     )
     print("browser is runing...")
+    
+
     return 0
 
 def status(page) -> int:
@@ -153,6 +159,10 @@ def connect_page(port, url)  -> tuple[Any, Any, Any]:
     for context in browser.contexts:
         pages.extend(context.pages)
     page = next((item for item in pages if url in item.url), None)
+    if page is None:
+        if len(browser.contexts) > 0:
+            ctx = browser.contexts[0]
+            page = ctx.new_page()  # 手动新建页面
     return playwright, browser, page
 
 
