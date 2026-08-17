@@ -19,7 +19,13 @@ cucloud backuprds --rds mysql_enjy
 
 # 创建快照
 cucloud createsnapshot --expire 20 
+
+# 修改LBS IP地址组/白名单ip
+cucloud.sh ddns 
+cucloud.sh ddns --ip 223.85.203.76
+
 ```
+
 ## 二、安装部署
 ### 1. 下载脚本
 ```shell

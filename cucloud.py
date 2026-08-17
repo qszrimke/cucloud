@@ -15,6 +15,10 @@ import requests
 import io
 import contextlib
 
+def log(d)->int:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S %s")
+    print(f"{now} {d}")
+
 def build_parser() -> argparse.ArgumentParser:
     parser= argparse.ArgumentParser(description="联通云工具集")
     parser.add_argument(
@@ -59,6 +63,12 @@ def build_parser() -> argparse.ArgumentParser:
             , default=os.environ.get("iam_password","")
             , type=str
         )
+    parser.add_argument(
+            "--ip"
+            , help="ddns ip"
+            , default=None
+            , type=str
+        )
         
     return parser
 def is_port_listening(host: str, port: int) ->int:
@@ -90,29 +100,28 @@ def launch_browser(browser_path, endpoint, url) -> int:
         # "--virtual-time-budget=5000",  # 虚拟时间，给页面5s执行JS
         url
     ]
-    print(cmd)
     subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
-    print("browser is runing...")
+    log("browser is runing...")
     
 
     return 0
 
 def status(page) -> int:
     try:
-        print("goto overview page...")
+        log("goto overview page...")
         page.goto(
             url="https://console.cucloud.cn/console/home/monitor",
             wait_until = "networkidle",
             timeout = 60*1000
         )
-        print("wate loaded...")
+        log("waite loaded...")
         time.sleep(3)
-        print("get status flag ...")
+        log("get status flag ...")
         val = page.locator(".console_char").is_visible(timeout=3000)
         return 0 if val else 1
     except Exception:
@@ -121,7 +130,7 @@ def status(page) -> int:
 def iam_login(page, master_id, iam_user, iam_password) -> int:
     if status(page) == 0:
         return 0
-    print('go to iam login page ..')
+    log('go to iam login page ..')
     page.goto(
         url=F"https://console.cucloud.cn/iamLogin?id={master_id}",
         wait_until = "networkidle",
@@ -130,24 +139,24 @@ def iam_login(page, master_id, iam_user, iam_password) -> int:
     page.screenshot(path="/tmp/full.png")
     
     # 主账号
-    print('type masterid...')
+    log('type masterid...')
     elMst = page.locator("#login_mainUserName")
     elMst.wait_for(state="visible", timeout=5*60*1000)
     elMst.fill(master_id)
 
     # IAM用户名
-    print('type user...')
+    log('type user...')
     elUsr = page.locator("#login_iamusername")
     elUsr.wait_for(state="visible", timeout=1000)
     elUsr.fill(iam_user)
 
     # 密码
-    print('type password...')
+    log('type password...')
     elPwd = page.locator("#login_password")
     elPwd.wait_for(state="visible", timeout=1000)
     elPwd.fill(iam_password)
     elPwd.press("Enter")
-    print('finish!')
+    log('Logged in')
     time.sleep(8)
 
 
@@ -181,22 +190,22 @@ def get_rds_list(page)->str:
 
 def backup_rds_last(page, id) -> int:
     if id == "" :
-        print("E: rds ID can't be empty")
+        log("E: rds ID can't be empty")
         return 1
     url = "https://console.cucloud.cn/console/mysql/main/instancemanage"
-    print("open rds web ...")
+    log("open rds web ...")
     page.goto(
         url=url,
         wait_until = "networkidle",
         timeout = 60*1000
         )
 
-    print("Go to the RDS details page...")
+    log("Go to the RDS details page...")
     btn = page.locator(F"text={id}")
     btn.wait_for(state="visible", timeout=60*1000)
     btn.click()
 
-    print("Go to backup and restore...")
+    log("Go to backup and restore...")
     btn = page.locator(F"text=备份恢复")
     btn.wait_for(state="visible", timeout=60*1000)
     btn.click()
@@ -205,14 +214,14 @@ def backup_rds_last(page, id) -> int:
     loc.wait_for(state="visible", timeout=30000)
     backup_name = loc.text_content().strip()
     if backup_name == "暂无数据":
-        print(backup_name)
+        log(backup_name)
         sys.exit(0)
-    print("click download last backup ...")
+    log("click download last backup ...")
     btn = page.locator(F"text=下载")
     btn.first.wait_for(state="visible", timeout=60*1000)
     btn.first.click()
 
-    print("get remote url ...")
+    log("get remote url ...")
     divOutDUrl = page.locator("div.ant-modal-body > div.BackUpRevert-content-wrap > div:nth-child(3) > div:nth-child(2)")
     divOutDUrl.wait_for(state="visible", timeout=60*1000)
     script_path = "/root/Documents/THM/om/bin/backup-oa-mysql.sh"
@@ -226,10 +235,10 @@ def backup_rds_last(page, id) -> int:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
-    print([script_path, pn, divOutDUrl.text_content()])
+    log([script_path, pn, divOutDUrl.text_content()])
     # stdout, stderr = proc.communicate()
-    # print("stdout:",stdout)
-    # print("stderr:",stderr)
+    # log("stdout:",stdout)
+    # log("stderr:",stderr)
     return 0
 def keepLive(page)->int:
     js_code = """
@@ -332,10 +341,13 @@ def get_last_log_ip():
     except Exception:
         return None
     
-def update_ddns(page, masterid) ->int:
-    ip_addr=get_public_ip()
+def update_ddns(page, masterid, ip) ->int:
+    if ip==None:
+        ip_addr=get_public_ip()
+    else:
+        ip_addr=ip
     last_ip= get_last_log_ip()
-    
+
     if  last_ip != None :
         if  ip_addr == last_ip :
             return 1
@@ -357,7 +369,7 @@ def update_ddns(page, masterid) ->int:
     loc = page.locator('textarea')
     loc.nth(0).wait_for(state="visible", timeout=60*1000)
     iplst=loc.nth(0).text_content()
-    print(iplst)
+    log(iplst)
     
     lines = iplst.splitlines()
     new_lines = [line for line in lines if line.strip() != last_ip.strip() and line.strip() != ip_addr.strip()]
@@ -392,7 +404,7 @@ def main() -> int:
         page = None
         playwright, browser, page  = connect_page(args.listport, "console.cucloud.cn")
     except Exception as exc:
-        print(exc)
+        log(exc)
         sys.exit(1)
 
     if args.action == "openbrw" or args.action == "loginiam":
@@ -400,9 +412,9 @@ def main() -> int:
 
     if args.action == "status":
         if status(page) == 0:
-            print(F"已经登陆")
+            log(F"已经登陆")
         else:
-            print(F"未登陆")
+            log(F"未登陆")
 
 
     if args.action == "getrds":
@@ -419,7 +431,7 @@ def main() -> int:
     
     if args.action == "ddns":
         iam_login(page, args.masterid, args.user, args.password)
-        update_ddns(page, args.masterid)
+        update_ddns(page, args.masterid, args.ip)
 
     keepLive(page)
     return 0
