@@ -116,13 +116,13 @@ def status(page) -> int:
         log("goto overview page...")
         page.goto(
             url="https://console.cucloud.cn/console/home/monitor",
-            wait_until = "networkidle",
+            wait_until = "domcontentloaded",
             timeout = 60*1000
         )
         log("waite loaded...")
         time.sleep(3)
         log("get status flag ...")
-        val = page.locator(".console_char").is_visible(timeout=3000)
+        val = page.locator(".console_char").is_visible(timeout=5000)
         return 0 if val else 1
     except Exception:
         return 1
@@ -133,10 +133,9 @@ def iam_login(page, master_id, iam_user, iam_password) -> int:
     log('go to iam login page ..')
     page.goto(
         url=F"https://console.cucloud.cn/iamLogin?id={master_id}",
-        wait_until = "networkidle",
+        wait_until = "domcontentloaded",
         timeout = 60*1000
     )
-    page.screenshot(path="/tmp/full.png")
     
     # 主账号
     log('type masterid...')
@@ -179,7 +178,7 @@ def get_rds_list(page)->str:
     url = "https://console.cucloud.cn/console/mysql/main/instancemanage"
     page.goto(
         url=url,
-        wait_until = "networkidle",
+        wait_until = "domcontentloaded",
         timeout = 60*1000
         )
     btnResID=page.locator("tbody.ant-table-tbody .mysql-mysqlList-instanceName button")
@@ -196,7 +195,7 @@ def backup_rds_last(page, id) -> int:
     log("open rds web ...")
     page.goto(
         url=url,
-        wait_until = "networkidle",
+        wait_until = "domcontentloaded",
         timeout = 60*1000
         )
 
@@ -277,7 +276,7 @@ def create_snapshot(page, expire) -> int:
   url="https://console.cucloud.cn/console/ecs/snapshot"
   page.goto(
     url=url,
-    wait_until = "networkidle",
+    wait_until = "domcontentloaded",
     timeout = 30000
     )
   btnCreate = page.locator("text=快照")
@@ -350,6 +349,7 @@ def update_ddns(page, masterid, ip) ->int:
 
     if  last_ip != None :
         if  ip_addr == last_ip :
+            log("W: IP hasn't been updated!")
             return 1
     
     current_time = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -359,7 +359,7 @@ def update_ddns(page, masterid, ip) ->int:
 
     page.goto(
         url=f"https://console.cucloud.cn/console/slb/ipGroup?regionId=8006827216178151424",
-        wait_until = "networkidle",
+        wait_until = "domcontentloaded",
         timeout = 30000
     )
     loc = page.locator('text="修改"')
@@ -380,6 +380,7 @@ def update_ddns(page, masterid, ip) ->int:
     loc = page.locator('text="确 定"')
     loc.wait_for(state="visible", timeout=60*1000)
     loc.click()
+    log("finish!")
     
 
 
