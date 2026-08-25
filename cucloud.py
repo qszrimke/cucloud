@@ -424,13 +424,16 @@ def main() -> int:
           iam_login(page, args.masterid, args.user, args.password)
         get_rds_list(page)
     if args.action == "backuprds":
+        log(F"download rds backup with {args.rds}... ")
         iam_login(page, args.masterid, args.user, args.password)
         backup_rds_last(page, args.rds)
     if args.action == "createsnapshot":
+        log("create ecs snapshot... ")
         iam_login(page, args.masterid, args.user, args.password)
         create_snapshot(page, args.expire)
     
     if args.action == "ddns":
+        log("upgrade ddns... ")
         iam_login(page, args.masterid, args.user, args.password)
         update_ddns(page, args.masterid, args.ip)
 
