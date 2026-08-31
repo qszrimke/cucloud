@@ -122,7 +122,7 @@ def status(page) -> int:
         log("goto overview page...")
         page.goto(
             url="https://console.cucloud.cn/console/home/monitor",
-            wait_until = "domcontentloaded",
+            wait_until = "commit",
             timeout = 60*1000
         )
         log("waite loaded...")
@@ -139,7 +139,7 @@ def iam_login(page, master_id, iam_user, iam_password) -> int:
     log('go to iam login page ..')
     page.goto(
         url=F"https://console.cucloud.cn/iamLogin?id={master_id}",
-        wait_until = "domcontentloaded",
+        wait_until = "commit",
         timeout = 60*1000
     )
     
@@ -184,7 +184,7 @@ def get_rds_list(page)->str:
     url = "https://console.cucloud.cn/console/mysql/main/instancemanage"
     page.goto(
         url=url,
-        wait_until = "domcontentloaded",
+        wait_until = "commit",
         timeout = 60*1000
         )
     btnResID=page.locator("tbody.ant-table-tbody .mysql-mysqlList-instanceName button")
@@ -201,7 +201,7 @@ def backup_rds_last(page, id) -> int:
     log("open rds web ...")
     page.goto(
         url=url,
-        wait_until = "domcontentloaded",
+        wait_until = "commit",
         timeout = 60*1000
         )
 
@@ -282,7 +282,7 @@ def create_snapshot(page, expire) -> int:
   url="https://console.cucloud.cn/console/ecs/snapshot"
   page.goto(
     url=url,
-    wait_until = "domcontentloaded",
+    wait_until = "commit",
     timeout = 30000
     )
   btnCreate = page.locator("text=快照")
@@ -359,14 +359,14 @@ def update_ddns(page, ipgname, ip) ->int:
             return 1
     
     current_time = time.strftime("%Y-%m-%d %H:%M:%S")
-    log_line = f"[{current_time}] {ip_addr}\n"
+    log_line = f"[{current_time}] upgrade {ip_addr}\n"
     with open("/var/log/ip.log", "a", encoding="utf-8") as f:
         f.write(log_line)
 
 
     page.goto(
         url=f"https://console.cucloud.cn/console/slb/instance",
-        wait_until = "domcontentloaded",
+        wait_until = "commit",
         timeout = 30000
     )
     loc = page.locator('text="IP地址组"')
