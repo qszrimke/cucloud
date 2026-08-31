@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
                 , type=str
             )
     parser.add_argument(
+                "--ipgname"
+                , help="ip group name"
+                , default=None
+                , type=str
+            )
+    parser.add_argument(
                 "--user"
                 , help="IAM user"
                 , default=os.environ.get("iam_user","")
@@ -340,7 +346,7 @@ def get_last_log_ip():
     except Exception:
         return None
     
-def update_ddns(page, masterid, ip) ->int:
+def update_ddns(page, ipgname, ip) ->int:
     if ip==None:
         ip_addr=get_public_ip()
     else:
@@ -357,30 +363,49 @@ def update_ddns(page, masterid, ip) ->int:
     with open("/var/log/ip.log", "a", encoding="utf-8") as f:
         f.write(log_line)
 
+
     page.goto(
-        url=f"https://console.cucloud.cn/console/slb/ipGroup?regionId=8006827216178151424",
+        url=f"https://console.cucloud.cn/console/slb/instance",
         wait_until = "domcontentloaded",
         timeout = 30000
     )
-    loc = page.locator('text="修改"')
+    loc = page.locator('text="IP地址组"')
     loc.wait_for(state="visible", timeout=60*1000)
     loc.click()
 
-    loc = page.locator('textarea')
-    loc.nth(0).wait_for(state="visible", timeout=60*1000)
-    iplst=loc.nth(0).text_content()
-    log(iplst)
+    time.sleep(0.5)
+    tbls = page.locator('table')
+    tbls.wait_for(state="visible", timeout=60*1000)
+    c=tbls.count()
+    for i, tbl in enumerate(tbls.all()):
+        trs = tbl.locator('tbody tr')
+        for n, tr in enumerate(trs.all()):
+            locName=tr.locator('.name')
+            name = locName.text_content()
+            lbl=f"table[{i}/{c}] rows: [ {n} / {trs.count()}] {name}..."
+            # print(f"ipgname: {ipgname}\nname: {name}")
+            if ipgname is not None and ipgname != name:
+                log(f"{lbl} ... skp")
+                continue
+            loc = tr.locator('text="修改"')
+            loc.wait_for(state="visible", timeout=60*1000)
+            loc.click()
     
-    lines = iplst.splitlines()
-    new_lines = [line for line in lines if line.strip() != last_ip.strip() and line.strip() != ip_addr.strip()]
-    iplst = f"{ip_addr}\n" + "\n".join(new_lines)
-    loc.nth(0).fill(iplst)
-    
+            loc = page.locator('textarea')
+            loc.nth(0).wait_for(state="visible", timeout=60*1000)
+            iplst=loc.nth(0).text_content()
+            log(iplst)
+            
+            lines = iplst.splitlines()
+            new_lines = [line for line in lines if line.strip() != last_ip.strip() and line.strip() != ip_addr.strip()]
+            iplst = f"{ip_addr}\n" + "\n".join(new_lines)
+            loc.nth(0).fill(iplst)
+            
 
-    loc = page.locator('text="确 定"')
-    loc.wait_for(state="visible", timeout=60*1000)
-    loc.click()
-    log("finish!")
+            loc = page.locator('text="确 定"')
+            loc.wait_for(state="visible", timeout=60*1000)
+            loc.click()
+            log("finish!")
     
 
 
@@ -435,7 +460,7 @@ def main() -> int:
     if args.action == "ddns":
         log("upgrade ddns... ")
         iam_login(page, args.masterid, args.user, args.password)
-        update_ddns(page, args.masterid, args.ip)
+        update_ddns(page, args.ipgname, args.ip)
 
     keepLive(page)
     return 0

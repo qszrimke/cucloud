@@ -23,6 +23,8 @@ cucloud createsnapshot --expire 20
 # 修改LBS IP地址组/白名单ip
 cucloud.sh ddns 
 cucloud.sh ddns --ip 223.85.203.76
+# --ipgname 指定ip组名称
+cucloud.sh ddns --ipgname "办公内部ip" --ip 223.85.203.76
 
 ```
 
